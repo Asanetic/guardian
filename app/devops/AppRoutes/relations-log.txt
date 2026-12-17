@@ -1,0 +1,155 @@
+RELATIONS REPORT — 12/15/2026, 5:04:02 AM — app: devops
+Modules found: 17   FK links found: 15
+
+LINKED (15)
+  logs.server_id -> servers
+     logs: view_logs_servers_profile
+     servers: view_servers_logs
+     servers: add_servers_logs
+     logs: filter_logs_servers
+  alerts.server_id -> servers
+     alerts: view_alerts_servers_profile
+     servers: view_servers_alerts
+     servers: add_servers_alerts
+     alerts: filter_alerts_servers
+  portevents.server_id -> servers
+     portevents: view_portevents_servers_profile
+     servers: view_servers_portevents
+     servers: add_servers_portevents
+     portevents: filter_portevents_servers
+  dbinstances.server_id -> servers
+     dbinstances: view_dbinstances_servers_profile
+     servers: view_servers_dbinstances
+     servers: add_servers_dbinstances
+     dbinstances: filter_dbinstances_servers
+  deployments.server_id -> servers
+     deployments: view_deployments_servers_profile
+     servers: view_servers_deployments
+     servers: add_servers_deployments
+     deployments: filter_deployments_servers
+  filechanges.server_id -> servers
+     filechanges: view_filechanges_servers_profile
+     servers: view_servers_filechanges
+     servers: add_servers_filechanges
+     filechanges: filter_filechanges_servers
+  filechanges.deployment_id -> deployments
+     filechanges: view_filechanges_deployments_profile
+     deployments: view_deployments_filechanges
+     deployments: add_deployments_filechanges   also maps server_id
+     filechanges: filter_filechanges_deployments
+  loginevents.server_id -> servers
+     loginevents: view_loginevents_servers_profile
+     servers: view_servers_loginevents
+     servers: add_servers_loginevents
+     loginevents: filter_loginevents_servers
+  serverdisks.server_id -> servers
+     serverdisks: view_serverdisks_servers_profile
+     servers: view_servers_serverdisks
+     servers: add_servers_serverdisks
+     serverdisks: filter_serverdisks_servers
+  appsnapshots.server_id -> servers
+     appsnapshots: view_appsnapshots_servers_profile
+     servers: view_servers_appsnapshots
+     servers: add_servers_appsnapshots
+     appsnapshots: filter_appsnapshots_servers
+  dbtablestats.db_instance_id -> db_instances
+     dbtablestats: view_dbtablestats_dbinstances_profile
+     dbinstances: view_dbinstances_dbtablestats
+     dbinstances: add_dbinstances_dbtablestats
+     dbtablestats: filter_dbtablestats_dbinstances
+  serverchecks.server_id -> servers
+     serverchecks: view_serverchecks_servers_profile
+     servers: view_servers_serverchecks
+     servers: add_servers_serverchecks
+     serverchecks: filter_serverchecks_servers
+  servermetrics.server_id -> servers
+     servermetrics: view_servermetrics_servers_profile
+     servers: view_servers_servermetrics
+     servers: add_servers_servermetrics
+     servermetrics: filter_servermetrics_servers
+  switchactions.from_server_id -> servers
+     switchactions: view_switchactions_servers_profile_from_server_id
+     servers: view_servers_switchactions_from_server_id
+     servers: add_servers_switchactions_from_server_id
+     switchactions: filter_switchactions_servers_from_server_id
+  switchactions.to_server_id -> servers
+     switchactions: view_switchactions_servers_profile_to_server_id
+     servers: view_servers_switchactions_to_server_id
+     servers: add_servers_switchactions_to_server_id
+     switchactions: filter_switchactions_servers_to_server_id
+
+PENDING / PARTIAL (0)
+  (none)
+
+COLUMN FILTERS (36)   — date columns and status/type/category-like columns
+  logs.level [tag]   logs: filter_logs_level
+  logs.happened_at [date]   logs: filter_logs_happened_at
+  alerts.status [tag]   alerts: filter_alerts_status
+  alerts.opened_at [date]   alerts: filter_alerts_opened_at
+  alerts.resolved_at [date]   alerts: filter_alerts_resolved_at
+  servers.role [tag]   servers: filter_servers_role
+  servers.status [tag]   servers: filter_servers_status
+  servers.last_seen_at [date]   servers: filter_servers_last_seen_at
+  portevents.period_start [date]   portevents: filter_portevents_period_start
+  portevents.last_seen_at [date]   portevents: filter_portevents_last_seen_at
+  dbinstances.role [tag]   dbinstances: filter_dbinstances_role
+  dbinstances.last_record_at [date]   dbinstances: filter_dbinstances_last_record_at
+  dbinstances.checked_at [date]   dbinstances: filter_dbinstances_checked_at
+  deployments.started_at [date]   deployments: filter_deployments_started_at
+  deployments.finished_at [date]   deployments: filter_deployments_finished_at
+  filechanges.change_type [tag]   filechanges: filter_filechanges_change_type
+  filechanges.detected_at [date]   filechanges: filter_filechanges_detected_at
+  loginevents.method [tag]   loginevents: filter_loginevents_method
+  loginevents.happened_at [date]   loginevents: filter_loginevents_happened_at
+  serverdisks.recorded_at [date]   serverdisks: filter_serverdisks_recorded_at
+  systemusers.regdate [date]   systemusers: filter_systemusers_regdate
+  systemusers.user_gender [tag]   systemusers: filter_systemusers_user_gender
+  systemusers.last_seen [date]   systemusers: filter_systemusers_last_seen
+  systemusers.token_status [tag]   systemusers: filter_systemusers_token_status
+  systemusers.user_role [tag]   systemusers: filter_systemusers_user_role
+  systemusers.account_status [tag]   systemusers: filter_systemusers_account_status
+  appsnapshots.recorded_at [date]   appsnapshots: filter_appsnapshots_recorded_at
+  dbtablestats.last_record_at [date]   dbtablestats: filter_dbtablestats_last_record_at
+  dbtablestats.checked_at [date]   dbtablestats: filter_dbtablestats_checked_at
+  serverchecks.status [tag]   serverchecks: filter_serverchecks_status
+  serverchecks.checked_at [date]   serverchecks: filter_serverchecks_checked_at
+  dbwatchtables.date_column [date]   dbwatchtables: filter_dbwatchtables_date_column
+  servermetrics.recorded_at [date]   servermetrics: filter_servermetrics_recorded_at
+  switchactions.status [tag]   switchactions: filter_switchactions_status
+  switchactions.requested_at [date]   switchactions: filter_switchactions_requested_at
+  switchactions.finished_at [date]   switchactions: filter_switchactions_finished_at
+
+ROW MENU LIMIT (5 per module) — these are on the profile page only, not in the row dropdown
+  servers: view_servers_loginevents, view_servers_logs, view_servers_portevents, view_servers_serverchecks, view_servers_serverdisks, view_servers_servermetrics, view_servers_switchactions_from_server_id, view_servers_switchactions_to_server_id, add_servers_alerts, add_servers_appsnapshots, add_servers_dbinstances, add_servers_deployments, add_servers_filechanges, add_servers_loginevents, add_servers_logs, add_servers_portevents, add_servers_serverchecks, add_servers_serverdisks, add_servers_servermetrics, add_servers_switchactions_from_server_id, add_servers_switchactions_to_server_id
+
+FILES CHANGED (30) — previous copy of each is in <module>/_recycled/
+  app/devops/logs/logicControl/actionsRegistry.js
+  app/devops/logs/LogsSchema.js
+  app/devops/alerts/logicControl/actionsRegistry.js
+  app/devops/alerts/AlertsSchema.js
+  app/devops/servers/logicControl/actionsRegistry.js
+  app/devops/servers/ServersSchema.js
+  app/devops/portevents/logicControl/actionsRegistry.js
+  app/devops/portevents/PorteventsSchema.js
+  app/devops/dbinstances/logicControl/actionsRegistry.js
+  app/devops/dbinstances/DbinstancesSchema.js
+  app/devops/deployments/logicControl/actionsRegistry.js
+  app/devops/deployments/DeploymentsSchema.js
+  app/devops/filechanges/logicControl/actionsRegistry.js
+  app/devops/filechanges/FilechangesSchema.js
+  app/devops/loginevents/logicControl/actionsRegistry.js
+  app/devops/loginevents/LogineventsSchema.js
+  app/devops/serverdisks/logicControl/actionsRegistry.js
+  app/devops/serverdisks/ServerdisksSchema.js
+  app/devops/appsnapshots/logicControl/actionsRegistry.js
+  app/devops/appsnapshots/AppsnapshotsSchema.js
+  app/devops/dbtablestats/logicControl/actionsRegistry.js
+  app/devops/dbtablestats/DbtablestatsSchema.js
+  app/devops/serverchecks/logicControl/actionsRegistry.js
+  app/devops/serverchecks/ServerchecksSchema.js
+  app/devops/dbwatchtables/logicControl/actionsRegistry.js
+  app/devops/dbwatchtables/DbwatchtablesSchema.js
+  app/devops/servermetrics/logicControl/actionsRegistry.js
+  app/devops/servermetrics/ServermetricsSchema.js
+  app/devops/switchactions/logicControl/actionsRegistry.js
+  app/devops/switchactions/SwitchactionsSchema.js

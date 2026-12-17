@@ -1,0 +1,1 @@
+alerts,app_snapshots,db_instances,db_table_stats,db_watch_tables,deployments,file_changes,ip_whitelist,login_events,logs,port_events,server_checks,server_disks,server_metrics,servers,switch_actions

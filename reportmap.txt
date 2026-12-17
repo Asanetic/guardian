@@ -1,0 +1,271 @@
+report Performance "Loan Performance"
+  nest loans
+  by month|day|year
+  date start_date
+  entity simukopa_loans_performance
+  role view_reports
+  currency KES
+  cache 60
+  maxrange 1200
+
+  filter payment_frequency = payment_frequency
+  filter status = status
+
+  loans = count loans "Loans Issued"
+  principal = sum loans.principal_amount "Principal Lent" money
+  interest = sum loans.interest_amount "Interest" money
+  fees = sum loans.processing_fee "Processing Fees" money
+  expected = sum loans.total_amount "To Be Repaid" money
+  deposits = sum loans.deposit_amount "Deposits Taken" money
+  balance = sum loans.balance_amount "Still Owed" money
+  defaulted = count loans where default_status=defaulted "Defaulted Loans"
+  earnings = interest + fees "Interest and Fees" money
+  avg_loan = principal / loans "Average Loan" money
+  chg = change(principal) "Lent vs Previous"
+
+  forecast loans next 10
+  forecast principal next 10
+
+  headline {label}: {loans} loans issued, {principal} lent[, {updown} {abs(chg)}% on {prev_label}].
+  remark loans == 0 | watch | No loans | No loans were issued in {label}.
+  remark defaulted > 0 | bad | Defaults | {defaulted} of the {loans} loans issued in {label} have defaulted, with {balance} still owed.
+  remark chg !== null && chg <= -20 | watch | Lending dropped | {label}: {principal} lent, down {abs(chg)}% on {prev_label}.
+  remark true | neutral | Loan activity | {loans} loans worth {principal} issued, with {earnings} in interest and fees.
+
+
+report Overdue "Overdue Analysis"
+  nest collections
+  by month|day|year
+  date due_date
+  entity simukopa_collections_overdue
+  role view_reports
+  currency KES
+  cache 60
+  maxrange 1200
+
+  due = count loan_installments "Installments Due"
+  expected = sum loan_installments.total_amount "Amount Due" money
+  paid = sum loan_installments.paid_amount "Paid" money
+  unpaid = sum loan_installments.balance_amount "Unpaid" money
+  late = count loan_installments where status=overdue "Overdue Installments"
+  late_amount = sum loan_installments.balance_amount where status=overdue "Overdue Amount" money
+  penalties = sum loan_installments.penalty_amount "Penalties Charged" money
+  rate = round(paid / expected * 100) "Collected %"
+  chg = change(late_amount) "Overdue vs Previous"
+
+  headline {label}: {due} installments due, {rate}% collected, {late_amount} overdue.
+  remark due == 0 | neutral | Nothing due | No installments fell due in {label}.
+  remark rate !== null && rate < 70 | bad | Weak collection | Only {rate}% of the {expected} due in {label} was collected, and {late_amount} is overdue.
+  remark late > 0 | watch | Overdue | {late} installments worth {late_amount} are overdue for {label}.
+  remark true | good | On track | {rate}% of the {expected} due in {label} was collected.
+
+
+report Contracts "Overdue by Contract"
+  nest collections
+  by dimension
+  date due_date
+  entity simukopa_collections_contracts
+  role view_reports
+  currency KES
+  cache 60
+  maxrange 1200
+
+  group loan_id
+  rows "Contract"
+  labels loans.record_id > contract_number
+  sort late_amount desc
+
+  late = count loan_installments where status=overdue "Overdue Installments"
+  late_amount = sum loan_installments.balance_amount where status=overdue "Overdue Amount" money
+  penalties = sum loan_installments.penalty_amount where status=overdue "Penalties" money
+  actions = count collection_actions by=action_date "Collection Actions"
+  promised = sum collection_actions.promise_amount by=action_date "Promised" money
+  share = share(late_amount) "Share of Overdue"
+
+  headline {label} is the most overdue: {late_amount} across {late} installments.
+  remark late > 0 && actions == 0 | bad | Not followed up | {label} owes {late_amount} overdue and has no collection action in this period.
+  remark late > 0 | watch | Overdue | {label}: {late} overdue installments worth {late_amount}, {actions} follow-ups recorded.
+  remark true | good | Up to date | {label} has nothing overdue in this period.
+
+
+report Allocations "Device Allocations"
+  nest devices
+  by month|day|year
+  date allocation_date
+  entity simukopa_devices_allocations
+  role view_reports
+  currency KES
+  cache 60
+  maxrange 1200
+
+  allocated = count device_allocations "Devices Allocated"
+  returned = count device_allocations where status=returned "Returned"
+  deposits = sum device_allocations.deposited_amount "Deposits Taken" money
+  cost = sum device_allocations.buying_price "Buying Cost" money
+  selling = sum device_allocations.selling_price "Selling Price" money
+  margin = selling - cost "Device Margin" money
+  margin_pct = round(margin / cost * 100) "Margin %"
+  locks = count device_events where event_type=lock by=event_date "Lock Commands"
+  chg = change(allocated) "Allocated vs Previous"
+
+  forecast allocated next 10
+  forecast selling next 10
+
+  headline {label}: {allocated} devices allocated, {margin} margin on a {selling} selling price.
+  remark allocated == 0 | watch | No allocations | No devices were allocated in {label}.
+  remark returned > 0 | watch | Returns | {returned} of the {allocated} devices allocated in {label} were returned.
+  remark true | neutral | Device activity | {allocated} devices allocated with {deposits} in deposits and {margin} margin.
+
+
+report Stock "Devices by Model"
+  nest devices
+  by dimension
+  date reg_date
+  entity simukopa_devices_stock
+  role view_reports
+  currency KES
+  cache 60
+  maxrange 1200
+
+  group model_name
+  rows "Model"
+  sort phones desc
+
+  phones = count phones "Devices"
+  in_stock = count phones where status=in_stock "In Stock"
+  allocated = count phones where status=allocated "Allocated"
+  locked = count phones where lock_status=locked "Locked"
+  stock_value = sum phones.purchase_price where status=in_stock "Stock Value" money
+  share = share(stock_value) "Share of Stock"
+
+  headline {label} has the most devices: {phones} in total, {in_stock} in stock and {allocated} allocated.
+  remark in_stock == 0 && allocated > 0 | watch | Out of stock | {label} has no stock left, with {allocated} devices allocated.
+  remark locked > 0 | watch | Locked devices | {locked} {label} devices are locked.
+  remark true | neutral | Stock | {in_stock} in stock worth {stock_value}, {allocated} allocated.
+
+
+report Profit "Profit and Risk"
+  nest finance
+  by month|day|year
+  entity simukopa_finance_profit
+  role view_reports
+  currency KES
+  cache 60
+  maxrange 1200
+
+  interest_in = sum payment_allocations.interest_amount by=allocation_date "Interest Earned" money
+  fees_in = sum payment_allocations.fee_amount by=allocation_date "Fees Earned" money
+  penalty_in = sum payment_allocations.penalty_amount by=allocation_date "Penalties Earned" money
+  commission = sum commissions.amount where status=paid by=payment_date "Commissions Paid" money
+  late_balance = sum loan_installments.balance_amount where status=overdue by=due_date "Overdue Balance" money
+  default_balance = sum loans.balance_amount where default_status=defaulted by=start_date "Defaulted Balance" money
+  income = interest_in + fees_in + penalty_in "Income Earned" money
+  net = income - commission "Net After Commissions" money
+  chg = change(net) "Net vs Previous"
+
+  headline {label}: {income} earned, {net} after commissions[, {updown} {abs(chg)}% on {prev_label}].
+  remark net < 0 | bad | Loss | {label}: commissions of {commission} were more than the {income} earned.
+  remark late_balance > income | bad | Risk above income | {label}: {late_balance} is overdue, more than the {income} earned.
+  remark chg !== null && chg <= -20 | watch | Earnings fell | {label}: net {net}, down {abs(chg)}% on {prev_label}.
+  remark true | good | Healthy | {income} earned, {net} net, {late_balance} overdue and {default_balance} defaulted.
+
+
+report Risk "Contract Risk Score"
+  nest collections
+  by dimension
+  date due_date
+  entity simukopa_collections_risk
+  role view_reports
+  currency KES
+  cache 60
+  maxrange 1200
+
+  group loan_id
+  rows "Contract"
+  labels loans.record_id > contract_number
+  sort score desc
+
+  late = count loan_installments where status=overdue "Overdue Installments"
+  late_amount = sum loan_installments.balance_amount where status=overdue "Overdue Amount" money
+  penalties = sum loan_installments.penalty_amount where status=overdue "Penalties" money
+  actions = count collection_actions by=action_date "Follow-ups"
+  promised = sum collection_actions.promise_amount by=action_date "Promised" money
+  lateness_pts = min(late, 4) * 2 "Lateness Points"
+  chase_pts = min(late, 1) * (1 - min(actions, 1)) * 3 "No Follow-up Points"
+  penalty_pts = min(round(penalties / 1000), 2) "Penalty Points"
+  score = lateness_pts + chase_pts + penalty_pts "Risk Score"
+
+  headline {label} carries the highest risk: score {score} with {late_amount} overdue.
+  remark score >= 9 | bad | High risk | {label} scores {score}: {late} overdue installments worth {late_amount}, {actions} follow-ups.
+  remark score >= 4 | watch | Medium risk | {label} scores {score}: {late} overdue installments worth {late_amount}.
+  remark true | good | Low risk | {label} scores {score} and has little or nothing overdue.
+
+
+report Upcoming "Expected Collections"
+  nest collections
+  by month|day|year
+  date due_date
+  entity simukopa_collections_upcoming
+  role view_reports
+  currency KES
+  cache 60
+  maxrange 1200
+
+  due = count loan_installments "Installments Due"
+  scheduled = sum loan_installments.total_amount "Scheduled" money
+  balance = sum loan_installments.balance_amount "Still Unpaid" money
+  likely = round(balance * 0.85) "Likely to Collect" money
+  at_risk = balance - likely "At Risk" money
+
+  headline {label}: {balance} still to collect from {due} installments, {likely} likely and {at_risk} at risk.
+  remark due == 0 | neutral | Nothing due | No installments fall due in {label}.
+  remark true | neutral | Expected | {balance} unpaid across {due} installments, so about {likely} should come in and {at_risk} may not.
+
+
+report Growth "Client Growth"
+  nest clients
+  by month|year
+  date reg_date
+  entity simukopa_clients_growth
+  role view_reports
+  currency KES
+  cache 60
+  maxrange 1200
+
+  new_clients = count clients "New Clients"
+  chg = change(new_clients) "vs Previous"
+
+  forecast new_clients next 7
+
+  headline {label}: {new_clients} new clients[, {updown} {abs(chg)}% on {prev_label}].
+  remark new_clients == 0 | watch | No new clients | No clients registered in {label}.
+  remark chg !== null && chg <= -25 | watch | Slowing | {label}: {new_clients} new clients, down {abs(chg)}% on {prev_label}.
+  remark true | neutral | Registrations | {new_clients} new clients registered in {label}.
+
+
+report Applications "Loan Applications"
+  nest loans
+  by month|day|year
+  date application_date
+  entity simukopa_loans_applications
+  role view_reports
+  currency KES
+  cache 60
+  maxrange 1200
+
+  filter status = status
+
+  applied = count loan_applications "Applications"
+  approved = count loan_applications where status=approved "Approved"
+  requested = sum loan_applications.requested_amount "Amount Requested" money
+  approved_value = sum loan_applications.approved_amount where status=approved "Amount Approved" money
+  approval_rate = round(approved / applied * 100) "Approval %"
+  chg = change(applied) "Applied vs Previous"
+
+  forecast approved next 10
+  forecast approved_value next 10
+
+  headline {label}: {applied} applications, {approved} approved worth {approved_value}[, {updown} {abs(chg)}% on {prev_label}].
+  remark applied == 0 | watch | No applications | No loan applications were received in {label}.
+  remark approval_rate !== null && approval_rate < 50 | watch | Low approval | Only {approval_rate}% of the {applied} applications in {label} were approved.
+  remark true | neutral | Applications | {applied} applications, {approved} approved ({approval_rate}%), {approved_value} approved.
