@@ -137,6 +137,7 @@ export async function pullServer(conn, serverRow, { isRecount = false, onReport 
 
   // What we will record about this call. It starts as "down" and is corrected as we learn more.
   const attempt = { outcome: 'down', httpStatus: null, detail: '', startedAt: Date.now() };
+  let isReportReceived = false;   // true once a valid report arrived, so a later failure is about saving it
   const recordFailure = (outcome, detail) => {
     attempt.outcome = outcome;
     attempt.detail = detail;
@@ -155,6 +156,7 @@ export async function pullServer(conn, serverRow, { isRecount = false, onReport 
     const looksLikeGuardianReport = Boolean(report?.metrics || report?.databases);
     if (!looksLikeGuardianReport) return recordFailure('warn', 'The reply is not Guardian data');
 
+    isReportReceived = true;
     await saveAgentReport(conn, serverRow.record_id, serverRow, report);
     await savePortWatch(conn, serverRow, report.port_watch);
     onReport?.(report);
@@ -163,12 +165,15 @@ export async function pullServer(conn, serverRow, { isRecount = false, onReport 
   } catch (err) {
     console.error(`Pull failed for server ${serverRow.record_id}:`, err.message);
     const wasTimeout = err.name === 'TimeoutError' || err.name === 'AbortError';
-    const serverAnswered = Boolean(attempt.httpStatus);   // it answered, but we could not read the reply
+    const serverAnswered = Boolean(attempt.httpStatus);
     attempt.outcome = serverAnswered ? 'warn' : 'down';
+    // The reason shown to the user says which step failed, so the fix is obvious.
     attempt.detail = wasTimeout ? `No answer within ${requestTimeoutMs / 1000} seconds`
-      : serverAnswered ? 'The reply could not be read'
-      : `Could not connect (${err.cause?.code || err.name})`;
-    return 'Could not reach the server or read its reply';
+      : isReportReceived ? 'The report arrived but could not be saved. Check that every database update has been run on this app.'
+      : serverAnswered ? 'The server answered, but the reply is not valid Guardian data'
+      : err.cause?.message === 'unexpected redirect' ? 'The address redirects to another page, so it is not the Guardian address. Check the URL (it normally ends with /guardian) and that the domain points to this server.'
+      : `Could not connect (${err.cause?.code || err.cause?.message || err.name})`;
+    return attempt.detail;
   } finally {
     await logPullAttempt(conn, serverRow, attempt);
   }
