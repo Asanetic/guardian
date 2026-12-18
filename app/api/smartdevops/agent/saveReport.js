@@ -217,6 +217,19 @@ async function saveChecks(conn, serverId, checkList, receivedAt, tenantColumns) 
    5. SAVING THE WHOLE REPORT
    ============================================================================================ */
 
+// Runs one part of the save. If it fails, the error says which part, so a problem in the log is easy to find.
+// The database's own message (and the start of the statement, without any values) is kept for the same reason.
+async function runSaveStep(stepName, saveFunction) {
+  try {
+    await saveFunction();
+  } catch (err) {
+    const statementStart = err.sql ? ` [${String(err.sql).replace(/\s+/g, ' ').slice(0, 90)}]` : '';
+    const stepError = new Error(`while saving ${stepName}: ${err.message}${statementStart}`);
+    stepError.code = err.code;
+    throw stepError;
+  }
+}
+
 // Saves everything in one report. serverRow needs: hive_site_id, hive_site_name and received_at (the database's clock).
 // If any part fails, the whole report is undone and the error is passed on.
 export async function saveAgentReport(conn, serverId, serverRow, report) {
@@ -226,20 +239,20 @@ export async function saveAgentReport(conn, serverId, serverRow, report) {
     await conn.beginTransaction();
 
     // An agent that only counts databases sends no server readings.
-    if (report.metrics) await saveMetrics(conn, serverId, report.metrics, receivedAt, tenantColumns);
-    await saveDisks(conn, serverId, report.disks, receivedAt, tenantColumns);
-    await saveSignIns(conn, serverId, serverRow, report.logins, receivedAt, tenantColumns);
-    await saveBlockedConnections(conn, serverId, report.ports, receivedAt, tenantColumns);
-    await saveChecks(conn, serverId, report.checks, receivedAt, tenantColumns);
+    if (report.metrics) await runSaveStep('CPU and memory', () => saveMetrics(conn, serverId, report.metrics, receivedAt, tenantColumns));
+    await runSaveStep('disks', () => saveDisks(conn, serverId, report.disks, receivedAt, tenantColumns));
+    await runSaveStep('sign-ins', () => saveSignIns(conn, serverId, serverRow, report.logins, receivedAt, tenantColumns));
+    await runSaveStep('blocked visitors', () => saveBlockedConnections(conn, serverId, report.ports, receivedAt, tenantColumns));
+    await runSaveStep('checks', () => saveChecks(conn, serverId, report.checks, receivedAt, tenantColumns));
 
     // The server answered with a valid report, so it is online and was seen now.
-    await conn.execute('UPDATE servers SET last_seen_at = ?, status = ? WHERE record_id = ?', [receivedAt, 'online', serverId]);
+    await runSaveStep('the server status', () => conn.execute('UPDATE servers SET last_seen_at = ?, status = ? WHERE record_id = ?', [receivedAt, 'online', serverId]));
 
     const maxDatabases = 20;
     for (const countedDatabase of cleanList(report.databases, maxDatabases)) {
-      await saveDatabaseCounts(conn, serverId, serverRow, countedDatabase);
+      await runSaveStep('database row counts', () => saveDatabaseCounts(conn, serverId, serverRow, countedDatabase));
     }
-    if (report.audit) await saveFileAudit(conn, serverId, serverRow, report.audit);
+    if (report.audit) await runSaveStep('file audit', () => saveFileAudit(conn, serverId, serverRow, report.audit));
     await conn.commit();
   } catch (err) {
     await conn.rollback().catch(() => {});
