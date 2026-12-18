@@ -1,5 +1,5 @@
 // Saves a server's guardian URL and view key, then pulls once so the user sees whether it works.
-import { connectDB } from '../../../apiUtils/dataControl/conn';
+import { connectGuardianDb } from '../../guardianDb';
 import { processAuthToken } from '../../../auth/authManager';
 import { validateRoleAccess } from '../../../devops/validateRoleAccess';
 import { encryptSecret, isAllowedPullUrl, pullColumns, pullServer } from '../../agent/pullServer';
@@ -16,7 +16,7 @@ export async function GET(request) {
 
   let conn;
   try {
-    conn = await connectDB();
+    conn = await connectGuardianDb();
     const [serverRows] = await conn.execute('SELECT pull_url, pull_key FROM servers WHERE record_id = ? AND hive_site_id <=> ?',
       [new URL(request.url).searchParams.get('serverId') || '', authData?.hive_site_id ?? null]);
     if (!serverRows.length) return reply('error', 'Server not found', 404);
@@ -45,7 +45,7 @@ export async function POST(request) {
     if (pullUrl && !isAllowedPullUrl(pullUrl)) return reply('error', 'The URL must start with https://', 400);
     if (viewKey.length > 100) return reply('error', 'The view key is too long', 400);
 
-    conn = await connectDB();
+    conn = await connectGuardianDb();
     const scope = [serverId, authData?.hive_site_id ?? null];
     const [serverRows] = await conn.execute('SELECT pull_url, pull_key FROM servers WHERE record_id = ? AND hive_site_id <=> ?', scope);
     if (!serverRows.length) return reply('error', 'Server not found', 404);

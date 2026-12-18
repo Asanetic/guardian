@@ -1,5 +1,5 @@
 // Watched ports of the logged-in tenant: the list per server, and what the checks of the last 24 hours show.
-import { connectDB } from '../../apiUtils/dataControl/conn';
+import { connectGuardianDb } from '../guardianDb';
 import { processAuthToken } from '../../auth/authManager';
 import { validateRoleAccess } from '../../devops/validateRoleAccess';
 import { parseWatchPorts } from '../agent/portWatch';
@@ -13,7 +13,7 @@ async function withTenant(request, action, role, handler) {
   if (!access.valid) return reply('error', access.message, 403);
   let conn;
   try {
-    conn = await connectDB();
+    conn = await connectGuardianDb();
     return await handler(conn, authData?.hive_site_id ?? null);
   } catch (err) {
     console.error(`Watched ports ${action} failed:`, err.message);

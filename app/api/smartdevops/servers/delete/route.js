@@ -1,5 +1,5 @@
 // Deletes one server of the logged-in tenant, with the data its agent collected.
-import { connectDB } from '../../../apiUtils/dataControl/conn';
+import { connectGuardianDb } from '../../guardianDb';
 import { processAuthToken } from '../../../auth/authManager';
 import { validateRoleAccess } from '../../../devops/validateRoleAccess';
 import { linkedDataDeletes } from './deleteStatements';
@@ -15,7 +15,7 @@ export async function POST(request) {
   let conn;
   try {
     const serverId = String((await request.json()).serverId || '');
-    conn = await connectDB();
+    conn = await connectGuardianDb();
     await conn.beginTransaction();
     // Ownership first: nothing is touched unless the server belongs to this tenant.
     const scope = [serverId, authData?.hive_site_id ?? null];

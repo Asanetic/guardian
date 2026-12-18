@@ -1,7 +1,7 @@
 // Cron endpoint: pulls every server that has a guardian URL. No user login;
 // the caller must send the x-cron-secret header matching GUARDIAN_CRON_SECRET.
 import { createHash, timingSafeEqual } from 'crypto';
-import { connectDB } from '../../../apiUtils/dataControl/conn';
+import { connectGuardianDb } from '../../guardianDb';
 import { pullColumns, pullServer } from '../pullServer';
 import { pruneOldRows } from '../pruneOldRows';
 
@@ -10,7 +10,7 @@ const batchSize = 4;   // each pull uses its own DB connection
 const sha256 = (text) => createHash('sha256').update(String(text)).digest();
 
 async function pullWithOwnConnection(serverRow) {
-  const conn = await connectDB();
+  const conn = await connectGuardianDb();
   try {
     const failureReason = await pullServer(conn, serverRow);
     return { serverId: serverRow.record_id, isSaved: !failureReason, reason: failureReason };
@@ -27,7 +27,7 @@ export async function POST(request) {
   }
 
   try {
-    const conn = await connectDB();
+    const conn = await connectGuardianDb();
     let serverRows;
     try {
       [serverRows] = await conn.execute(`SELECT ${pullColumns} FROM servers WHERE pull_url <> '' AND pull_key <> ''`);

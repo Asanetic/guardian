@@ -3,7 +3,7 @@
 // Each tenant chooses in the app whether automatic checks are on and how often (guardian_schedule).
 // A single server can follow that default, use its own interval, or be left out (servers.check_interval_minutes:
 // empty = follow the default, 0 = never check automatically). The timer in scheduler.js calls this once a minute.
-import { connectDB } from '../../apiUtils/dataControl/conn';
+import { connectGuardianDb } from '../guardianDb';
 import { pullColumns, pullServer } from './pullServer';
 import { pruneOldRows } from './pruneOldRows';
 
@@ -15,7 +15,7 @@ let lastPruneAt = 0;
 
 // Checks one server on its own connection, so a slow server never blocks the others.
 async function pullWithOwnConnection(serverRow) {
-  const conn = await connectDB();
+  const conn = await connectGuardianDb();
   try {
     await pullServer(conn, serverRow);
   } finally {
@@ -45,7 +45,7 @@ async function pruneIfDue(conn) {
 // Runs one round of automatic checks. The database lock makes sure only one round runs at a time,
 // even if the app is running in several copies.
 export async function runDueChecks() {
-  const lockConn = await connectDB();
+  const lockConn = await connectGuardianDb();
   try {
     const [[lockRow]] = await lockConn.query('SELECT GET_LOCK(?, 0) AS isLocked', [schedulerLockName]);
     if (!lockRow.isLocked) return;

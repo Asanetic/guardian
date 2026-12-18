@@ -1,6 +1,6 @@
 // Creates (or replaces) a server's agent key. Only the hash is stored; the key is returned once.
 import { createHash, randomBytes } from 'crypto';
-import { connectDB } from '../../../apiUtils/dataControl/conn';
+import { connectGuardianDb } from '../../guardianDb';
 import { processAuthToken } from '../../../auth/authManager';
 import { validateRoleAccess } from '../../../devops/validateRoleAccess';
 
@@ -15,7 +15,7 @@ export async function POST(request) {
   try {
     const { serverId } = await request.json();
     const agentKey = randomBytes(32).toString('hex');
-    conn = await connectDB();
+    conn = await connectGuardianDb();
     const [result] = await conn.execute(
       'UPDATE servers SET agent_key_hash = ? WHERE record_id = ? AND hive_site_id <=> ?',
       [createHash('sha256').update(agentKey).digest('hex'), String(serverId || ''), authData?.hive_site_id ?? null]);

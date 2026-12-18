@@ -2,7 +2,7 @@
 import { randomBytes } from 'crypto';
 import path from 'path';
 import { mkdir, writeFile, readFile, unlink } from 'fs/promises';
-import { connectDB } from '../../apiUtils/dataControl/conn';
+import { connectGuardianDb } from '../guardianDb';
 import { processAuthToken } from '../../auth/authManager';
 import { validateRoleAccess } from '../../devops/validateRoleAccess';
 
@@ -26,7 +26,7 @@ async function withTenant(request, action, role, handler) {
 
   let conn;
   try {
-    conn = await connectDB();
+    conn = await connectGuardianDb();
     return await handler(conn, { siteId: authData?.hive_site_id || '', siteName: authData?.hive_site_name || '', userLabel: authData?.name || authData?.email || '' });
   } catch (err) {
     console.error(`Files ${action} failed:`, err.message);

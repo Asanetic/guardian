@@ -1,5 +1,5 @@
 // Users of the logged-in tenant for the Guardian grid. Only safe columns are selected.
-import { connectDB } from '../../apiUtils/dataControl/conn';
+import { connectGuardianDb } from '../guardianDb';
 import { processAuthToken } from '../../auth/authManager';
 import { validateRoleAccess } from '../../devops/validateRoleAccess';
 
@@ -11,7 +11,7 @@ export async function GET(request) {
 
   let conn;
   try {
-    conn = await connectDB();
+    conn = await connectGuardianDb();
     const [userRows] = await conn.execute(
       'SELECT primkey, record_id, name, email, tel, user_role, account_status FROM system_users WHERE hive_site_id = ? ORDER BY name LIMIT 500',
       [authData?.hive_site_id || '']);

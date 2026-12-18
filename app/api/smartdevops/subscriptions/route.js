@@ -1,6 +1,6 @@
 // Subscriptions (provider, service, plan, what it does) of the logged-in tenant.
 import { randomBytes } from 'crypto';
-import { connectDB } from '../../apiUtils/dataControl/conn';
+import { connectGuardianDb } from '../guardianDb';
 import { processAuthToken } from '../../auth/authManager';
 import { validateRoleAccess } from '../../devops/validateRoleAccess';
 
@@ -15,7 +15,7 @@ async function withTenant(request, action, role, handler) {
 
   let conn;
   try {
-    conn = await connectDB();
+    conn = await connectGuardianDb();
     return await handler(conn, { siteId: authData?.hive_site_id || '', siteName: authData?.hive_site_name || '' });
   } catch (err) {
     console.error(`Subscriptions ${action} failed:`, err.message);

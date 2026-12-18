@@ -1,7 +1,7 @@
 // Device endpoint: called by guardian.js on each monitored server. No user login;
 // every request must carry the server id and that server's secret agent key.
 import { createHash, timingSafeEqual } from 'crypto';
-import { connectDB } from '../../../apiUtils/dataControl/conn';
+import { connectGuardianDb } from '../../guardianDb';
 import { saveAgentReport } from '../saveReport';
 
 const maxBodyBytes = 256 * 1024;
@@ -26,7 +26,7 @@ export async function POST(request) {
 
   let conn;
   try {
-    conn = await connectDB();
+    conn = await connectGuardianDb();
     const [serverRows] = await conn.execute(
       'SELECT agent_key_hash, hive_site_id, hive_site_name, NOW() AS received_at FROM servers WHERE record_id = ? LIMIT 1', [serverId]);
     const serverRow = serverRows[0];

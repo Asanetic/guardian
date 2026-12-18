@@ -1,6 +1,6 @@
 // Automatic-check settings for the logged-in tenant: on/off, how often, and any per-server exceptions.
 // The timer in agent/scheduler.js reads these every minute, so changes apply without restarting anything.
-import { connectDB } from '../../apiUtils/dataControl/conn';
+import { connectGuardianDb } from '../guardianDb';
 import { processAuthToken } from '../../auth/authManager';
 import { validateRoleAccess } from '../../devops/validateRoleAccess';
 
@@ -17,7 +17,7 @@ async function withTenant(request, action, role, handler) {
 
   let conn;
   try {
-    conn = await connectDB();
+    conn = await connectGuardianDb();
     return await handler(conn, authData?.hive_site_id || '');
   } catch (err) {
     console.error(`Schedule ${action} failed:`, err.message);

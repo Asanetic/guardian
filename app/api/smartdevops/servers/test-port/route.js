@@ -1,6 +1,6 @@
 // Tries to open a TCP connection to one of the tenant's own servers, from the Guardian app.
 // The address always comes from the server record, never from the request.
-import { connectDB } from '../../../apiUtils/dataControl/conn';
+import { connectGuardianDb } from '../../guardianDb';
 import { processAuthToken } from '../../../auth/authManager';
 import { validateRoleAccess } from '../../../devops/validateRoleAccess';
 import { pickProbeHost, probePort } from '../portProbe';
@@ -19,7 +19,7 @@ export async function POST(request) {
     const port = Number(body.port);
     if (!Number.isInteger(port) || port < 1 || port > 65535) return reply('error', 'Enter a port from 1 to 65535.', 400);
 
-    conn = await connectDB();
+    conn = await connectGuardianDb();
     const [serverRows] = await conn.execute('SELECT ip_address, app_url FROM servers WHERE record_id = ? AND hive_site_id <=> ?',
       [String(body.serverId || ''), authData?.hive_site_id ?? null]);
     if (!serverRows.length) return reply('error', 'Server not found.', 404);

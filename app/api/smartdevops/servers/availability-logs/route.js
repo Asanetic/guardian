@@ -1,5 +1,5 @@
 // The hits behind the availability chart: every time the app called the server, and how it answered.
-import { connectDB } from '../../../apiUtils/dataControl/conn';
+import { connectGuardianDb } from '../../guardianDb';
 import { processAuthToken } from '../../../auth/authManager';
 import { validateRoleAccess } from '../../../devops/validateRoleAccess';
 
@@ -17,7 +17,7 @@ export async function GET(request) {
   const seconds = rangeSeconds[searchParams.get('range')] || rangeSeconds['24h'];
   let conn;
   try {
-    conn = await connectDB();
+    conn = await connectGuardianDb();
     const scope = [serverId, authData?.hive_site_id ?? null];
     const onlyProblems = searchParams.get('problems') === '1' ? "AND outcome <> 'up'" : '';
     const [hitRows] = await conn.execute(

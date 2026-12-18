@@ -1,5 +1,5 @@
 // Everything the Overview shows, for the logged-in tenant.
-import { connectDB } from '../../apiUtils/dataControl/conn';
+import { connectGuardianDb } from '../guardianDb';
 import { processAuthToken } from '../../auth/authManager';
 import { validateRoleAccess } from '../../devops/validateRoleAccess';
 
@@ -11,7 +11,7 @@ export async function GET(request) {
 
   let conn;
   try {
-    conn = await connectDB();
+    conn = await connectGuardianDb();
     const siteId = authData?.hive_site_id ?? null;
     const readRows = async (query, params = [siteId]) => (await conn.execute(query, params))[0];
     // Rows of each server's newest report in a history table.

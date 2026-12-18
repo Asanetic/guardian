@@ -1,6 +1,6 @@
 // Database profiles (db_instances) of the logged-in tenant. Passwords are stored encrypted and never returned.
 import { randomBytes } from 'crypto';
-import { connectDB } from '../../apiUtils/dataControl/conn';
+import { connectGuardianDb } from '../guardianDb';
 import { processAuthToken } from '../../auth/authManager';
 import { validateRoleAccess } from '../../devops/validateRoleAccess';
 import { encryptSecret } from '../agent/pullServer';
@@ -19,7 +19,7 @@ async function withTenant(request, action, role, handler) {
 
   let conn;
   try {
-    conn = await connectDB();
+    conn = await connectGuardianDb();
     return await handler(conn, { siteId: authData?.hive_site_id || '', siteName: authData?.hive_site_name || '' });
   } catch (err) {
     if (err.code === 'ER_DUP_ENTRY') return reply('error', 'This server already has a database with that name.', 409);

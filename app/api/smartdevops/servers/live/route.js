@@ -1,5 +1,5 @@
 // Read side of the agent data for one server, scoped to the logged-in tenant.
-import { connectDB } from '../../../apiUtils/dataControl/conn';
+import { connectGuardianDb } from '../../guardianDb';
 import { processAuthToken } from '../../../auth/authManager';
 import { validateRoleAccess } from '../../../devops/validateRoleAccess';
 
@@ -16,7 +16,7 @@ export async function GET(request) {
   const serverId = new URL(request.url).searchParams.get('serverId') || '';
   let conn;
   try {
-    conn = await connectDB();
+    conn = await connectGuardianDb();
     const scope = [serverId, authData?.hive_site_id ?? null];
     const readRows = async (query, extraParams = []) => (await conn.execute(query, [...scope, ...extraParams]))[0];
     const inScope = 'server_id = ? AND hive_site_id <=> ?';

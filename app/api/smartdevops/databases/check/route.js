@@ -1,5 +1,5 @@
 // "Check status" for one database: asks its primary and replica servers to count it now.
-import { connectDB } from '../../../apiUtils/dataControl/conn';
+import { connectGuardianDb } from '../../guardianDb';
 import { processAuthToken } from '../../../auth/authManager';
 import { validateRoleAccess } from '../../../devops/validateRoleAccess';
 import { pullColumns, pullServer } from '../../agent/pullServer';
@@ -30,7 +30,7 @@ export async function POST(request) {
   try {
     const recordId = String((await request.json()).recordId || '');
     const siteId = authData?.hive_site_id || '';
-    conn = await connectDB();
+    conn = await connectGuardianDb();
     const [profiles] = await conn.execute(
       `SELECT engine, db_name, server_id, replica_server_id, (db_user <> '' AND db_password <> '') AS has_login
        FROM db_instances WHERE record_id = ? AND hive_site_id = ?`, [recordId, siteId]);
