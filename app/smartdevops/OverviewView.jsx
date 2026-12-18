@@ -8,6 +8,7 @@ import { engineLabels } from './useDatabases';
 import { summariseOverview } from './overviewSummary';
 import SecurityOverview from './SecurityOverview';
 import WatchedPortsOverview from './WatchedPortsOverview';
+import AutomaticChecks from './AutomaticChecks';
 
 const refreshMs = 60 * 1000;
 const formatCount = (value) => (value === null ? '—' : Number(value).toLocaleString('en-US'));
@@ -57,6 +58,8 @@ export default function OverviewView() {
 
   return (
     <SdShell crumb="Monitoring" title={headline} statusText={errorText} statusTone={errorText ? 'red' : headlineTone} hasSampleData={false}>
+      <AutomaticChecks />
+
       <div className="sd-tiles">
         {tileList.map(([label, value, tone]) => (
           <div className="sd-tile" key={label}><span className="sd-muted">{label}</span><b className={`sd-${tone}`}>{value}</b></div>
