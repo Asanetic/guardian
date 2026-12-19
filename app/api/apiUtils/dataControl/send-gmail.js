@@ -1,38 +1,28 @@
 /**
  * Email sending helper (name kept as send-gmail.js so existing imports keep working).
  *
- * What it does: sends one email through the SMTP mail account set in the .env file.
- * Nothing secret is stored here. Add these lines to .env, then restart the app:
- *   SMTP_HOST=smtp.gmail.com
- *   SMTP_PORT=465
- *   SMTP_SECURE=true          (true for port 465, false for 587)
- *   SMTP_USER=your-mail-account
- *   SMTP_PASS=your-mail-password-or-app-password
- *   MAIL_FROM_NAME=Guardian    (optional, shown as the sender name)
- *   MAIL_FROM_ADDRESS=alerts@yourdomain.com   (optional, defaults to SMTP_USER)
+ * What it does: sends one email through the company Gmail account, using the same
+ * .env names as the Flourish POS app. Nothing secret is stored in this file.
+ * Add these lines to .env, then restart the app:
+ *   GMAIL_USER="asanetic.enterprises@gmail.com"
+ *   GMAIL_APP_PASSWORD="the Gmail app password"
+ *   MAIL_FROM_NAME="Guardian"      (optional, shown as the sender name)
  */
 
 import nodemailer from 'nodemailer';
 
-const requiredSettings = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS'];
+const requiredSettings = ['GMAIL_USER', 'GMAIL_APP_PASSWORD'];
 
 // Finds which required mail settings are missing from .env, so the error can say exactly what to add.
 function findMissingMailSettings() {
     return requiredSettings.filter((settingName) => !process.env[settingName]);
 }
 
-// Builds the mail connection from .env values only.
+// Builds the Gmail connection from .env values only.
 function createMailTransport() {
-    const portNumber = Number(process.env.SMTP_PORT);
-    const isSecure = process.env.SMTP_SECURE
-        ? process.env.SMTP_SECURE === 'true'
-        : portNumber === 465;
-
     return nodemailer.createTransport({
-        host: process.env.SMTP_HOST,
-        port: portNumber,
-        secure: isSecure,
-        auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+        service: 'gmail',
+        auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD },
     });
 }
 
@@ -52,7 +42,7 @@ export async function mosySendEmail(email, subject, message) {
 
     try {
         const senderName = process.env.MAIL_FROM_NAME || 'Guardian';
-        const senderAddress = process.env.MAIL_FROM_ADDRESS || process.env.SMTP_USER;
+        const senderAddress = process.env.GMAIL_USER;
 
         const sendInfo = await createMailTransport().sendMail({
             from: `"${senderName}" <${senderAddress}>`,
@@ -71,7 +61,7 @@ export async function mosySendEmail(email, subject, message) {
         console.error(`[EMAIL ERROR] ${err.message}`);
         return {
             status: 'error',
-            message: 'Failed to send email. Check the mail settings in .env (host, port, user, password).',
+            message: 'Failed to send email. Check GMAIL_USER and GMAIL_APP_PASSWORD in .env.',
             data: null,
         };
     }
