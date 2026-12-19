@@ -33,6 +33,7 @@ function createMailTransport() {
 export async function mosySendEmail(email, subject, message) {
     const missingSettings = findMissingMailSettings();
     if (missingSettings.length > 0) {
+        console.error(`[EMAIL ERROR] Missing .env settings: ${missingSettings.join(', ')}`);
         return {
             status: 'error',
             message: `Email is not set up. Add ${missingSettings.join(', ')} to the .env file and restart the app.`,
@@ -58,7 +59,7 @@ export async function mosySendEmail(email, subject, message) {
             data: { recipient: email, messageId: sendInfo.messageId, timestamp: new Date().toISOString() },
         };
     } catch (err) {
-        console.error(`[EMAIL ERROR] ${err.message}`);
+        console.error(`[EMAIL ERROR] ${err.code || ''} ${err.responseCode || ''} ${err.message}`.replace(/\s+/g, ' '));
         return {
             status: 'error',
             message: 'Failed to send email. Check GMAIL_USER and GMAIL_APP_PASSWORD in .env.',
