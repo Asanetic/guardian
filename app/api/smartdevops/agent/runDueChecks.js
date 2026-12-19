@@ -6,6 +6,7 @@
 import { connectGuardianDb } from '../guardianDb';
 import { pullColumns, pullServer } from './pullServer';
 import { pruneOldRows } from './pruneOldRows';
+import { checkApp } from './checkApp';
 
 const serversPerBatch = 4;                 // each check uses its own database connection
 const schedulerLockName = 'guardian_scheduler';
@@ -21,6 +22,27 @@ async function pullWithOwnConnection(serverRow) {
   } finally {
     await conn.end();
   }
+}
+
+// Checks one web app on its own connection, for the same reason.
+async function checkAppWithOwnConnection(appRow) {
+  const conn = await connectGuardianDb();
+  try {
+    await checkApp(conn, appRow);
+  } finally {
+    await conn.end();
+  }
+}
+
+// Web apps of one tenant that are due. They follow the same schedule as servers, unless the app has its own interval.
+async function findDueApps(conn, tenantSiteId, defaultIntervalMinutes) {
+  const [dueRows] = await conn.execute(
+    `SELECT record_id, hive_site_id, name, url FROM monitored_apps
+     WHERE hive_site_id = ? AND is_enabled = 1
+       AND (last_checked_at IS NULL
+            OR TIMESTAMPDIFF(SECOND, last_checked_at, NOW()) >= COALESCE(check_interval_minutes, ?) * 60 - ?)`,
+    [tenantSiteId, defaultIntervalMinutes, earlyAllowanceSeconds]);
+  return dueRows;
 }
 
 // Servers of one tenant that are due: they have a Guardian address, are not switched off, and their interval has passed.
@@ -56,6 +78,10 @@ export async function runDueChecks() {
         const dueServers = await findDueServers(lockConn, schedule.hive_site_id, schedule.interval_minutes);
         for (let i = 0; i < dueServers.length; i += serversPerBatch) {
           await Promise.all(dueServers.slice(i, i + serversPerBatch).map(pullWithOwnConnection));
+        }
+        const dueApps = await findDueApps(lockConn, schedule.hive_site_id, schedule.interval_minutes);
+        for (let i = 0; i < dueApps.length; i += serversPerBatch) {
+          await Promise.all(dueApps.slice(i, i + serversPerBatch).map(checkAppWithOwnConnection));
         }
       }
       await pruneIfDue(lockConn);

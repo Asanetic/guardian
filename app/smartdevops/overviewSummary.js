@@ -40,6 +40,14 @@ export function summariseOverview(data) {
         `${login.username} from ${login.ip_address} at ${login.happened_at.slice(0, 16)}.`, serverHref(login.server_id)));
   }
 
+  // Web apps that Guardian opens on a schedule. A paused app is left out. "Check the address" is a settings matter, not an outage.
+  const appRows = (data.apps || []).map((app) => ({ ...app, isPaused: !Number(app.is_enabled) }));
+  const appsPageHref = '/smartdevops/app-checks';
+  appRows.filter((app) => !app.isPaused).forEach((app) => {
+    if (app.state === 'down') addAttention('red', `${app.name}: not working`, app.last_detail || 'The app did not answer.', appsPageHref);
+    else if (app.state === 'warn') addAttention('orange', `${app.name}: check the address`, app.last_detail || 'The address may be wrong.', appsPageHref);
+  });
+
   const databaseRows = data.databases.map((database) => {
     const hasCounts = database.total_rows !== null && database.replica_total_rows !== null;
     const difference = hasCounts ? Number(database.total_rows) - Number(database.replica_total_rows) : null;
@@ -51,5 +59,5 @@ export function summariseOverview(data) {
   });
 
   attentionList.sort((first, second) => (first.tone === 'red' ? 0 : 1) - (second.tone === 'red' ? 0 : 1));
-  return { serverRows, databaseRows, attentionList, serverNameById };
+  return { serverRows, appRows, databaseRows, attentionList, serverNameById };
 }

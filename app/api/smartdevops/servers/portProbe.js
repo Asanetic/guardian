@@ -11,6 +11,9 @@ const internalAddresses = new BlockList();
   .forEach(([network, prefix]) => internalAddresses.addSubnet(network, prefix, 'ipv4'));
 [['::1', 128], ['fc00::', 7], ['fe80::', 10]].forEach(([network, prefix]) => internalAddresses.addSubnet(network, prefix, 'ipv6'));
 
+// True for addresses inside the app's own network, which must never be probed from outside requests.
+export const isInternalAddress = (address) => internalAddresses.check(address, isIPv6(address) ? 'ipv6' : 'ipv4');
+
 function tryConnect(address, port) {
   return new Promise((resolve) => {
     const startedAt = Date.now();

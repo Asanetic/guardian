@@ -5,6 +5,8 @@ const maxBatches = 20;
 
 const pruneStatements = [
   `DELETE FROM server_pull_logs WHERE attempted_at < NOW() - INTERVAL ${retentionDays} DAY LIMIT ${batchRows}`,
+  `DELETE FROM app_check_logs WHERE attempted_at < NOW() - INTERVAL ${retentionDays} DAY LIMIT ${batchRows}`,
+  `DELETE FROM notification_log WHERE sent_at < NOW() - INTERVAL ${retentionDays * 3} DAY LIMIT ${batchRows}`,
   `DELETE FROM port_watch_logs WHERE checked_at < NOW() - INTERVAL ${retentionDays} DAY LIMIT ${batchRows}`,
   `DELETE FROM server_metrics WHERE recorded_at < NOW() - INTERVAL ${retentionDays} DAY LIMIT ${batchRows}`,
   // the newest disk reading of each server is kept, even when it is old

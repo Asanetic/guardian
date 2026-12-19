@@ -9,6 +9,7 @@ import { summariseOverview } from './overviewSummary';
 import SecurityOverview from './SecurityOverview';
 import WatchedPortsOverview from './WatchedPortsOverview';
 import AutomaticChecks from './AutomaticChecks';
+import { formatAgo } from './useServers';
 
 const refreshMs = 60 * 1000;
 const formatCount = (value) => (value === null ? '—' : Number(value).toLocaleString('en-US'));
@@ -40,9 +41,11 @@ export default function OverviewView() {
 
   if (!overview) return <SdShell crumb="Monitoring" title="Overview" statusText={errorText || 'Loading…'} statusTone="white" hasSampleData={false} />;
 
-  const { serverRows, databaseRows, attentionList, serverNameById } = summariseOverview(overview);
+  const { serverRows, appRows, databaseRows, attentionList, serverNameById } = summariseOverview(overview);
   const respondingCount = serverRows.filter((server) => server.statusView.tone === 'green').length;
   const problemCount = serverRows.filter((server) => ['red', 'orange'].includes(server.statusView.tone)).length;
+  const activeApps = appRows.filter((app) => !app.isPaused);
+  const workingAppCount = activeApps.filter((app) => app.state === 'up').length;
   const differingCount = databaseRows.filter((database) => database.replica_server_id && database.difference).length;
   const headline = attentionList.length
     ? `${attentionList.length} ${attentionList.length === 1 ? 'thing needs' : 'things need'} attention`
@@ -51,6 +54,7 @@ export default function OverviewView() {
   const tileList = [
     ['Servers', serverRows.length, 'white'],
     ['Responding', respondingCount, problemCount ? 'orange' : 'green'],
+    ...(activeApps.length ? [['Apps working', `${workingAppCount} / ${activeApps.length}`, workingAppCount === activeApps.length ? 'green' : 'red']] : []),
     ['Databases', databaseRows.length, 'white'],
     ['Replicas differing', differingCount, differingCount ? 'orange' : 'green'],
     ['Need attention', attentionList.length, attentionList.length ? headlineTone : 'green'],
@@ -91,6 +95,27 @@ export default function OverviewView() {
               </tr>
             ))}
             {!serverRows.length && <tr><td colSpan="7"><Link href="/smartdevops/servers/new">Add your first server</Link></td></tr>}
+          </tbody>
+        </table>
+      </section>
+
+      <h3 className="sd-section">Web apps <Link href="/smartdevops/app-checks" className="sd-inline" style={{ fontSize: 12, fontWeight: 600, marginLeft: 8 }}>Manage app checks</Link></h3>
+      <section className="sd-card">
+        <table className="sd-table">
+          <thead><tr><th>App</th><th>Status</th><th>Last answer</th><th>Checked</th></tr></thead>
+          <tbody>
+            {appRows.map((app) => {
+              const look = { up: ['Working', 'sd-green'], warn: ['Check the address', 'sd-orange'], down: ['Not working', 'sd-red'] }[app.state];
+              return (
+                <tr key={app.record_id}>
+                  <td><Link href="/smartdevops/app-checks">{app.name}</Link></td>
+                  <td className={`is-strong ${app.isPaused || !look ? 'sd-muted' : look[1]}`}>{app.isPaused ? 'Paused' : look ? look[0] : 'Not checked yet'}</td>
+                  <td>{app.last_detail || '—'}{app.last_response_ms != null && <span className="sd-muted"> · {app.last_response_ms} ms</span>}</td>
+                  <td>{app.last_checked_at ? formatAgo(app.last_checked_at) : '—'}</td>
+                </tr>
+              );
+            })}
+            {!appRows.length && <tr><td colSpan="4"><Link href="/smartdevops/app-checks">Add your first web app to watch</Link></td></tr>}
           </tbody>
         </table>
       </section>

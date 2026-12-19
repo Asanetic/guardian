@@ -52,6 +52,7 @@ export default function SdSidebar({ appName, appLogo }) {
 
       <SidebarGroup title="Monitoring" isOpenByDefault>
         <Link href="/smartdevops/main" className={linkClass('/smartdevops/main')}>Overview</Link>
+        <Link href="/smartdevops/app-checks" className={linkClass('/smartdevops/app-checks')}>App checks</Link>
       </SidebarGroup>
 
       <SidebarGroup title={`Servers (${serverList.length})`} isOpenByDefault>
@@ -89,6 +90,7 @@ export default function SdSidebar({ appName, appLogo }) {
       <SidebarGroup title="Settings" isOpenByDefault>
         <Link href="/smartdevops/users" className={linkClass('/smartdevops/users')}>Users</Link>
         <Link href="/smartdevops/whitelist" className={linkClass('/smartdevops/whitelist')}>Allowed IPs</Link>
+        <Link href="/smartdevops/notifications" className={linkClass('/smartdevops/notifications')}>Notifications</Link>
       </SidebarGroup>
 
       <button type="button" className="sd-logout" onClick={logOut}>Log out</button>

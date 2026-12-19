@@ -40,11 +40,15 @@ export async function GET(request) {
        FROM port_events WHERE hive_site_id <=> ? AND last_seen_at > NOW() - INTERVAL 24 HOUR
        GROUP BY server_id, source_ip ORDER BY tries DESC LIMIT 15`);
     const [whitelist] = await readRows('SELECT COUNT(*) AS total FROM ip_whitelist WHERE hive_site_id <=> ? AND is_active = 1');
+    // The web apps table may not exist yet on a server that has not run the latest database changes; the overview must still load.
+    const apps = await readRows(
+      `SELECT record_id, name, url, is_enabled, state, last_checked_at, last_response_ms, last_detail FROM monitored_apps WHERE hive_site_id <=> ? ORDER BY name LIMIT 100`)
+      .catch(() => []);
     const databases = await readRows(
       `SELECT record_id, db_name, alias, engine, server_id, replica_server_id, total_rows, replica_total_rows, is_reachable, checked_at
        FROM db_instances WHERE hive_site_id <=> ? ORDER BY db_name LIMIT 200`);
 
-    return Response.json({ status: 'success', data: { servers, metrics, disks, checks, logins, loginAttempts, firewallChecks, blockedIps, databases, hasWhitelist: whitelist.total > 0 } });
+    return Response.json({ status: 'success', data: { servers, metrics, disks, checks, logins, loginAttempts, firewallChecks, blockedIps, apps, databases, hasWhitelist: whitelist.total > 0 } });
   } catch (err) {
     console.error('Overview read failed:', err.message);
     return Response.json({ status: 'error', message: 'Could not load the overview' }, { status: 500 });

@@ -146,3 +146,5 @@ a.sd-primary-btn{display:inline-block;text-decoration:none}a.sd-primary-btn:hove
 .sd-badge-state.is-green{background:#e7f6ec;color:#1e7d45}.sd-badge-state.is-orange{background:#fdf0dc;color:#a76100}.sd-badge-state.is-grey{background:#eef0f3;color:#5b6472}
 .sd-signature{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;color:var(--sd-muted);cursor:help}
 .sd-wide-table{overflow-x:auto}
+.sd-badge-state.is-red{background:#fdeaea;color:#b42318}
+.sd-alert-green{background:#eef8f1;border-color:#9ad5b3}

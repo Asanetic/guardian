@@ -10,6 +10,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'crypto';
 import { saveAgentReport } from './saveReport';
 import { parseWatchPorts, savePortWatch } from './portWatch';
+import { recordCheckResult } from '../notify/alerts';
 
 const maxReportBytes = 1024 * 1024;      // a report larger than 1 MB is refused
 const requestTimeoutMs = 30000;          // how long we wait for a server to answer
@@ -73,7 +74,7 @@ async function readDatabaseProfiles(conn, serverRow) {
 }
 
 // The server columns every pull needs. "received_at" is the database's own clock, used as the time of the report.
-export const pullColumns = 'record_id, pull_url, pull_key, audit_paths, watch_ports, ip_address, app_url, hive_site_id, hive_site_name, NOW() AS received_at';
+export const pullColumns = 'record_id, name, pull_url, pull_key, audit_paths, watch_ports, ip_address, app_url, hive_site_id, hive_site_name, NOW() AS received_at';
 
 // Calls the agent on the server. Sends the app's settings (databases, ports to watch, folders to audit) only when
 // there are some; otherwise it is a plain GET request. Returns the server's answer.
@@ -118,6 +119,10 @@ async function logPullAttempt(conn, serverRow, { outcome, httpStatus, detail, st
 
     const statusForOutcome = { up: 'online', down: 'unreachable', warn: 'check_failed' };
     await conn.execute('UPDATE servers SET last_checked_at = NOW(), status = ? WHERE record_id = ?', [statusForOutcome[outcome], serverRow.record_id]);
+    // Tell the alert system, which emails the notification list when the server stays down (and when it is back).
+    await recordCheckResult(conn, {
+      siteId: serverRow.hive_site_id || '', targetKind: 'server', targetId: serverRow.record_id, targetName: serverRow.name || serverRow.record_id, outcome, detail,
+    });
   } catch (err) {
     // A problem with the log must never stop the pull itself.
     console.error('Could not write the pull log:', err.message);
