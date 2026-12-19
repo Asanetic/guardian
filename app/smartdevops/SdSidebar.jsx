@@ -83,10 +83,12 @@ export default function SdSidebar({ appName, appLogo }) {
       <SidebarGroup title="Workspace" isOpenByDefault>
         <Link href="/smartdevops/subscriptions" className={linkClass('/smartdevops/subscriptions')}>Subscriptions</Link>
         <Link href="/smartdevops/files" className={linkClass('/smartdevops/files')}>Files</Link>
+        <Link href="/smartdevops/apps" className={linkClass('/smartdevops/apps')}>Mobile apps</Link>
       </SidebarGroup>
 
       <SidebarGroup title="Settings" isOpenByDefault>
         <Link href="/smartdevops/users" className={linkClass('/smartdevops/users')}>Users</Link>
+        <Link href="/smartdevops/whitelist" className={linkClass('/smartdevops/whitelist')}>Allowed IPs</Link>
       </SidebarGroup>
 
       <button type="button" className="sd-logout" onClick={logOut}>Log out</button>

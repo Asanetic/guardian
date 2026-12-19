@@ -8,7 +8,7 @@ export default function ServerDatabases({ serverId }) {
   const serverDatabases = databaseList.filter((row) => row.server_id === serverId || row.replica_server_id === serverId);
   return (
     <section className="sd-card">
-      <h2>Databases on this server</h2>
+      <h2>Databases associated with this server</h2>
       {serverDatabases.map((databaseRow) => (
         <div className="sd-rowline" key={databaseRow.record_id}>
           <span><Link className="sd-inline" href={databaseHref(databaseRow.record_id)}>{databaseRow.alias || databaseRow.db_name}</Link> · {engineLabels[databaseRow.engine]}</span>

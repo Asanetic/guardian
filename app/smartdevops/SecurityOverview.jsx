@@ -52,7 +52,7 @@ export default function SecurityOverview({ overview, serverNameById }) {
         </table>
       </section>
 
-      <h3 className="sd-section">Sign-ins in the last 24 hours</h3>
+      <h3 className="sd-section">Sign-ins in the last 24 hours <Link href="/smartdevops/whitelist" className="sd-inline" style={{ fontSize: 12, fontWeight: 600, marginLeft: 8 }}>Manage allowed IPs</Link></h3>
       <section className="sd-card">
         <p className="sd-sub sd-muted">{acceptedCount} accepted · {attempts.length - acceptedCount} rejected (wrong password or unknown user)</p>
         <table className="sd-table">

@@ -9,6 +9,7 @@
 //
 // Used by: pullServer.js (the pull) and the older push endpoint (agent/report).
 import { createHash, randomBytes } from 'crypto';
+import { syncFirewallIps } from '../whitelist/syncFirewallIps';
 
 /* ============================================================================================
    1. SMALL HELPERS for cleaning what the server sent
@@ -244,6 +245,7 @@ export async function saveAgentReport(conn, serverId, serverRow, report) {
     await runSaveStep('sign-ins', () => saveSignIns(conn, serverId, serverRow, report.logins, receivedAt, tenantColumns));
     await runSaveStep('blocked visitors', () => saveBlockedConnections(conn, serverId, report.ports, receivedAt, tenantColumns));
     await runSaveStep('checks', () => saveChecks(conn, serverId, report.checks, receivedAt, tenantColumns));
+    await runSaveStep('allowed IPs from the firewall', () => syncFirewallIps(conn, serverRow.hive_site_id, serverRow.hive_site_name));
 
     // The server answered with a valid report, so it is online and was seen now.
     await runSaveStep('the server status', () => conn.execute('UPDATE servers SET last_seen_at = ?, status = ? WHERE record_id = ?', [receivedAt, 'online', serverId]));
