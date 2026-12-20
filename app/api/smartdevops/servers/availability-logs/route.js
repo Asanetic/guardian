@@ -21,11 +21,11 @@ export async function GET(request) {
     const scope = [serverId, authData?.hive_site_id ?? null];
     const onlyProblems = searchParams.get('problems') === '1' ? "AND outcome <> 'up'" : '';
     const [hitRows] = await conn.execute(
-      `SELECT attempted_at, outcome, http_status, duration_ms, detail FROM server_pull_logs
+      `SELECT attempted_at, outcome, http_status, duration_ms, detail, check_count, slowest_ms FROM server_pull_logs
        WHERE server_id = ? AND hive_site_id <=> ? AND attempted_at > NOW() - INTERVAL ${seconds} SECOND ${onlyProblems} ORDER BY attempted_at DESC LIMIT ${maxLogRows}`, scope);
     const [[totals]] = await conn.execute(
-      `SELECT COUNT(*) AS total, SUM(outcome <> 'up') AS problems FROM server_pull_logs WHERE server_id = ? AND hive_site_id <=> ? AND attempted_at > NOW() - INTERVAL ${seconds} SECOND`, scope);
-    return Response.json({ status: 'success', data: hitRows, total: totals.total, problems: Number(totals.problems || 0), shown: hitRows.length });
+      `SELECT SUM(check_count) AS total, SUM(CASE WHEN outcome <> 'up' THEN check_count ELSE 0 END) AS problems FROM server_pull_logs WHERE server_id = ? AND hive_site_id <=> ? AND attempted_at > NOW() - INTERVAL ${seconds} SECOND`, scope);
+    return Response.json({ status: 'success', data: hitRows, total: Number(totals.total || 0), problems: Number(totals.problems || 0), shown: hitRows.length });
   } catch (err) {
     console.error('Availability logs read failed:', err.message);
     return Response.json({ status: 'error', message: 'Could not load the logs' }, { status: 500 });

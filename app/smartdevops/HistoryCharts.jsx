@@ -107,7 +107,7 @@ function AvailabilityLogs({ serverId, activeRange }) {
   if (!logResult) return <p className="sd-muted">Loading logs…</p>;
   return (
     <>
-      <p className="sd-muted">Each row is one time the app called this server and how it answered. Success is up; a 5xx, a timeout or no connection is down;
+      <p className="sd-muted">Each problem has its own row. Successful checks are grouped into one row per hour (how many, and the average and slowest answer). Success is up; a 5xx, a timeout or no connection is down;
         {' '}a time with no row means no check was made, so it is never counted as down. {logResult.problems} of {logResult.total} checks in this range had a problem.</p>
       <label className="sd-muted"><input type="checkbox" checked={isProblemsOnly} onChange={(e) => setIsProblemsOnly(e.target.checked)} /> Problems only</label>
       <div style={{ maxHeight: 320, overflow: 'auto' }}>
@@ -120,7 +120,7 @@ function AvailabilityLogs({ serverId, activeRange }) {
                 <td className={`sd-${hit.outcome === 'up' ? 'green' : hit.outcome === 'down' ? 'red' : 'orange'}`}>{{ up: 'Success', down: 'Down', warn: 'Error' }[hit.outcome]}</td>
                 <td>{hit.http_status ?? '—'}</td>
                 <td>{hit.duration_ms == null ? '—' : `${hit.duration_ms} ms`}</td>
-                <td>{hit.detail || '—'}</td>
+                <td>{hit.check_count > 1 ? `${hit.check_count} checks this hour, slowest ${hit.slowest_ms} ms` : (hit.detail || '—')}</td>
               </tr>
             ))}
             {logResult.data.length === 0 && <tr><td colSpan={5}>No checks in this range.</td></tr>}

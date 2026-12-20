@@ -12,6 +12,7 @@ import { randomBytes } from 'crypto';
 import { lookup } from 'dns/promises';
 import { isInternalAddress } from '../servers/portProbe';
 import { recordCheckResult } from '../notify/alerts';
+import { saveCheckHistory } from './checkHistory';
 
 const requestTimeoutMs = 15000;
 const statusNames = { 500: 'Server error', 502: 'Bad gateway', 503: 'Service unavailable', 504: 'Gateway timeout', 404: 'Page not found', 401: 'Login required', 403: 'Access refused' };
@@ -44,17 +45,20 @@ function judgeStatus(httpStatus) {
   return { outcome: 'up', detail: `The page answered ${httpStatus}` };
 }
 
-// Opens the address once. Returns { outcome, httpStatus, detail, durationMs }. Never throws.
+// Opens the address once. Returns { outcome, httpStatus, detail, durationMs, resolvedIps }. Never throws.
+// resolvedIps are the server addresses the domain pointed to at that moment (more than one means DNS load balancing).
 export async function probeAppUrl(appUrl) {
   const startedAt = Date.now();
-  const finish = (outcome, detail, httpStatus = null) => ({ outcome, httpStatus, detail, durationMs: Date.now() - startedAt });
+  let resolvedIps = [];
+  const finish = (outcome, detail, httpStatus = null) => ({ outcome, httpStatus, detail, durationMs: Date.now() - startedAt, resolvedIps });
   if (!isAllowedAppUrl(appUrl)) return finish('warn', 'The address must start with http:// or https://');
 
   try {
     // In production, addresses inside the app's own network are refused, so this cannot be used to look around inside it.
     const hostName = new URL(appUrl).hostname.replace(/^\[|\]$/g, '');
-    const { address } = await lookup(hostName);
-    if (process.env.NODE_ENV === 'production' && isInternalAddress(address)) return finish('warn', 'Addresses inside the internal network cannot be checked.');
+    const addressList = await lookup(hostName, { all: true });
+    resolvedIps = addressList.map(({ address }) => address);
+    if (process.env.NODE_ENV === 'production' && resolvedIps.some(isInternalAddress)) return finish('warn', 'Addresses inside the internal network cannot be checked.');
 
     const response = await fetch(appUrl, {
       method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(requestTimeoutMs), headers: { 'User-Agent': 'Guardian-Monitor' },
@@ -71,19 +75,36 @@ export async function probeAppUrl(appUrl) {
   }
 }
 
+// Remembers which server addresses the app's domain pointed to: one row per address with how often and when it was seen.
+// With a load balancer or DNS rotation this shows which servers share the traffic, and when the addresses change.
+async function saveSeenAddresses(conn, appRow, addressList) {
+  try {
+    for (const ipAddress of addressList.slice(0, 20)) {
+      await conn.execute(
+        `INSERT INTO app_ip_hits (record_id, hive_site_id, app_id, ip_address, times_seen, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, 1, NOW(), NOW())
+         ON DUPLICATE KEY UPDATE times_seen = times_seen + 1, last_seen_at = NOW()`,
+        [randomBytes(8).toString('hex'), appRow.hive_site_id, appRow.record_id, ipAddress]);
+    }
+  } catch (err) {
+    console.error('Could not save the app addresses:', err.message);
+  }
+}
+
 // Checks one saved app: opens it, saves the result and its history, and tells the alert system. Returns the result.
 export async function checkApp(conn, appRow) {
   const result = await probeAppUrl(appRow.url);
   try {
-    await conn.execute(
-      `INSERT INTO app_check_logs (record_id, app_id, hive_site_id, attempted_at, outcome, http_status, duration_ms, detail) VALUES (?, ?, ?, NOW(), ?, ?, ?, ?)`,
-      [randomBytes(8).toString('hex'), appRow.record_id, appRow.hive_site_id, result.outcome, result.httpStatus, result.durationMs, result.detail.slice(0, 190)]);
+    await saveCheckHistory(conn, {
+      kind: 'app', targetId: appRow.record_id, siteId: appRow.hive_site_id,
+      outcome: result.outcome, httpStatus: result.httpStatus, durationMs: result.durationMs, detail: result.detail,
+    });
     await conn.execute(
       'UPDATE monitored_apps SET last_checked_at = NOW(), state = ?, last_http_status = ?, last_response_ms = ?, last_detail = ? WHERE record_id = ?',
       [result.outcome, result.httpStatus, result.durationMs, result.detail.slice(0, 190), appRow.record_id]);
   } catch (err) {
     console.error('Could not save the app check:', err.message);   // a problem with the history must not stop the alert
   }
+  await saveSeenAddresses(conn, appRow, result.resolvedIps);
   await recordCheckResult(conn, {
     siteId: appRow.hive_site_id, targetKind: 'app', targetId: appRow.record_id, targetName: appRow.name, outcome: result.outcome, detail: `${appRow.url}: ${result.detail}`,
   });

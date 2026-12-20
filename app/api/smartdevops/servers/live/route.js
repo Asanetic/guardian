@@ -35,7 +35,7 @@ export async function GET(request) {
     for (const [rangeKey, range] of Object.entries(availabilityRanges)) {
       const reportRows = await readBuckets(range);
       const hitRows = await readRows(
-        `SELECT FLOOR((UNIX_TIMESTAMP() - UNIX_TIMESTAMP(attempted_at)) / ${range.bucket}) AS slot, outcome, COUNT(*) AS total
+        `SELECT FLOOR((UNIX_TIMESTAMP() - UNIX_TIMESTAMP(attempted_at)) / ${range.bucket}) AS slot, outcome, SUM(check_count) AS total
          FROM server_pull_logs WHERE ${inScope} AND attempted_at > NOW() - INTERVAL ${range.seconds} SECOND GROUP BY slot, outcome`);
       const countsBySlot = new Map();
       const addCount = (slot, outcome, total) => {

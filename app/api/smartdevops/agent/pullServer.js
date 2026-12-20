@@ -11,6 +11,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'crypt
 import { saveAgentReport } from './saveReport';
 import { parseWatchPorts, savePortWatch } from './portWatch';
 import { recordCheckResult } from '../notify/alerts';
+import { saveCheckHistory } from './checkHistory';
 
 const maxReportBytes = 1024 * 1024;      // a report larger than 1 MB is refused
 const requestTimeoutMs = 30000;          // how long we wait for a server to answer
@@ -103,7 +104,7 @@ async function askServerForReport(conn, serverRow, isRecount) {
    3. LOGGING EVERY CALL
    ============================================================================================ */
 
-// Writes one log line for a call, and updates the server's status and "last checked" time.
+// Saves the call in the history (problems on their own row, successes in an hourly summary row), and updates the server's status and "last checked" time.
 //
 // The outcome says how the call went:
 //   'up'   the server answered with a valid report
@@ -111,11 +112,10 @@ async function askServerForReport(conn, serverRow, isRecount) {
 //   'warn' the server answered, but with an error (for example a wrong key) or with something that is not a report
 async function logPullAttempt(conn, serverRow, { outcome, httpStatus, detail, startedAt }) {
   try {
-    await conn.execute(
-      `INSERT INTO server_pull_logs (record_id, server_id, hive_site_id, hive_site_name, attempted_at, outcome, http_status, duration_ms, detail)
-       VALUES (?, ?, ?, ?, NOW(), ?, ?, ?, ?)`,
-      [randomBytes(8).toString('hex'), serverRow.record_id, serverRow.hive_site_id || '', serverRow.hive_site_name || '',
-        outcome, httpStatus ?? null, Date.now() - startedAt, detail ? detail.slice(0, 190) : null]);
+    await saveCheckHistory(conn, {
+      kind: 'server', targetId: serverRow.record_id, siteId: serverRow.hive_site_id, siteName: serverRow.hive_site_name,
+      outcome, httpStatus, durationMs: Date.now() - startedAt, detail,
+    });
 
     const statusForOutcome = { up: 'online', down: 'unreachable', warn: 'check_failed' };
     await conn.execute('UPDATE servers SET last_checked_at = NOW(), status = ? WHERE record_id = ?', [statusForOutcome[outcome], serverRow.record_id]);

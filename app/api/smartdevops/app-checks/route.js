@@ -36,9 +36,11 @@ export async function GET(request) {
     const appId = new URL(request.url).searchParams.get('appId');
     if (appId) {
       const [historyList] = await conn.execute(
-        `SELECT attempted_at, outcome, http_status, duration_ms, detail FROM app_check_logs WHERE app_id = ? AND hive_site_id = ? ORDER BY attempted_at DESC LIMIT ${historyRows}`,
+        `SELECT attempted_at, outcome, http_status, duration_ms, detail, check_count, slowest_ms FROM app_check_logs WHERE app_id = ? AND hive_site_id = ? ORDER BY attempted_at DESC LIMIT ${historyRows}`,
         [appId, tenant.siteId]);
-      return reply('success', 'ok', 200, { data: historyList });
+      const [addressRows] = await conn.execute(
+        'SELECT ip_address, times_seen, first_seen_at, last_seen_at FROM app_ip_hits WHERE app_id = ? AND hive_site_id = ? ORDER BY last_seen_at DESC LIMIT 50', [appId, tenant.siteId]).catch(() => [[]]);
+      return reply('success', 'ok', 200, { data: historyList, addresses: addressRows });
     }
     const [appRows] = await conn.execute(
       `SELECT a.record_id, a.name, a.url, a.is_enabled, a.check_interval_minutes, a.last_checked_at, a.state, a.last_http_status, a.last_response_ms, a.last_detail,
@@ -102,6 +104,7 @@ export async function DELETE(request) {
     const [deleteResult] = await conn.execute('DELETE FROM monitored_apps WHERE record_id = ? AND hive_site_id = ?', [appId, tenant.siteId]);
     if (deleteResult.affectedRows) {
       await conn.execute('DELETE FROM app_check_logs WHERE app_id = ? AND hive_site_id = ?', [appId, tenant.siteId]);
+      await conn.execute('DELETE FROM app_ip_hits WHERE app_id = ? AND hive_site_id = ?', [appId, tenant.siteId]).catch(() => {});
       await conn.execute("DELETE FROM alert_states WHERE target_kind = 'app' AND target_id = ? AND hive_site_id = ?", [appId, tenant.siteId]);
     }
     return reply('success', 'Removed.');

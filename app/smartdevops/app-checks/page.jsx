@@ -25,7 +25,7 @@ export default function AppChecksPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [checkingId, setCheckingId] = useState('');
   const [confirmingId, setConfirmingId] = useState('');
-  const [historyApp, setHistoryApp] = useState(null);   // { name, rows }
+  const [historyApp, setHistoryApp] = useState(null);   // { name, rows, addresses }
 
   const loadApps = useCallback(async () => {
     const result = await mosyGetData({ endpoint: appChecksEndpoint() });
@@ -67,7 +67,7 @@ export default function AppChecksPage() {
 
   const showHistory = async (appRow) => {
     const result = await mosyGetData({ endpoint: appChecksEndpoint(), params: { appId: appRow.record_id } });
-    if (result?.status === 'success') setHistoryApp({ name: appRow.name, rows: result.data });
+    if (result?.status === 'success') setHistoryApp({ name: appRow.name, rows: result.data, addresses: result.addresses || [] });
   };
 
   const appRows = listing?.data || [];
@@ -161,6 +161,18 @@ export default function AppChecksPage() {
         <div className="sd-modal-backdrop" onClick={() => setHistoryApp(null)}>
           <div className="sd-modal" style={{ maxWidth: 680 }} onClick={(e) => e.stopPropagation()}>
             <h2>History: {historyApp.name}</h2>
+            <h3>Server addresses seen</h3>
+            <p className="sd-muted">The addresses this domain pointed to when checked. More than one means the traffic is shared between servers (load balancing).</p>
+            <table className="sd-table">
+              <thead><tr><th>Address</th><th>Times seen</th><th>First seen</th><th>Last seen</th></tr></thead>
+              <tbody>
+                {historyApp.addresses.map((seen) => (
+                  <tr key={seen.ip_address}><td>{seen.ip_address}</td><td>{seen.times_seen}</td><td>{String(seen.first_seen_at).replace('T', ' ').slice(0, 16)}</td><td>{String(seen.last_seen_at).replace('T', ' ').slice(0, 16)}</td></tr>
+                ))}
+                {!historyApp.addresses.length && <tr><td colSpan={4} className="sd-muted">No addresses recorded yet. They appear after the next check.</td></tr>}
+              </tbody>
+            </table>
+            <h3>Checks</h3>
             <table className="sd-table">
               <thead><tr><th>When</th><th>Result</th><th>What happened</th></tr></thead>
               <tbody>
@@ -168,7 +180,7 @@ export default function AppChecksPage() {
                   <tr key={row.attempted_at + row.detail}>
                     <td>{row.attempted_at?.slice(0, 16)}</td>
                     <td><span className={`sd-badge-state ${stateLook[row.outcome]?.tone || 'is-grey'}`}>{stateLook[row.outcome]?.text || row.outcome}</span></td>
-                    <td>{row.detail}{row.duration_ms != null && <span className="sd-muted"> · {row.duration_ms} ms</span>}</td>
+                    <td>{row.check_count > 1 ? `${row.check_count} checks this hour, slowest ${row.slowest_ms} ms` : row.detail}{row.duration_ms != null && <span className="sd-muted"> · {row.duration_ms} ms</span>}</td>
                   </tr>
                 ))}
                 {!historyApp.rows.length && <tr><td colSpan={3} className="sd-muted">No checks yet.</td></tr>}
