@@ -318,17 +318,19 @@ const quoteText = (text) => `'${String(text).replace(/\\/g, '\\\\').replace(/'/g
 const quotePostgresName = (name) => `"${name.replace(/"/g, '""')}"`;
 const quoteMysqlName = (name) => `\`${name.replace(/`/g, '``')}\``;
 
-// Every table in the database: a "label" to show, and the safely quoted "source" to count from.
+// Every table in the database: a "label" to show, the safely quoted "source" to count from, and its size on disk in bytes.
+// The size comes from the database's own table list, so reading it does not scan any rows and costs almost nothing.
 async function listTables(database) {
   if (database.engine === 'postgres') {
-    const tableRows = await runDatabaseQuery(database, "SELECT schemaname, tablename FROM pg_tables WHERE schemaname NOT IN ('pg_catalog','information_schema') ORDER BY 1, 2");
-    return tableRows.map(([schemaName, tableName]) => ({
+    const tableRows = await runDatabaseQuery(database, "SELECT schemaname, tablename, pg_total_relation_size(quote_ident(schemaname) || '.' || quote_ident(tablename)) FROM pg_tables WHERE schemaname NOT IN ('pg_catalog','information_schema') ORDER BY 1, 2");
+    return tableRows.map(([schemaName, tableName, sizeBytes]) => ({
+      sizeBytes: Number(sizeBytes) || 0,
       label: schemaName === 'public' ? tableName : `${schemaName}.${tableName}`,
       source: `${quotePostgresName(schemaName)}.${quotePostgresName(tableName)}`,
     }));
   }
-  const tableRows = await runDatabaseQuery(database, "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' ORDER BY 1");
-  return tableRows.map(([tableName]) => ({ label: tableName, source: quoteMysqlName(tableName) }));
+  const tableRows = await runDatabaseQuery(database, "SELECT table_name, COALESCE(data_length + index_length, 0) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' ORDER BY 1");
+  return tableRows.map(([tableName, sizeBytes]) => ({ label: tableName, source: quoteMysqlName(tableName), sizeBytes: Number(sizeBytes) || 0 }));
 }
 
 // Counts the rows of every table in one database. If it cannot connect, says so (is_reachable: false) instead of failing.
@@ -348,7 +350,8 @@ async function countDatabase(database) {
         .map((table) => `SELECT ${quoteText(table.label)}, COUNT(*) FROM ${table.source}`)
         .join(' UNION ALL ');
       const countRows = await runDatabaseQuery(database, batchSql);
-      outcome.tables.push(...countRows.map(([tableName, rowCount]) => ({ table_name: tableName, row_count: Number(rowCount) })));
+      const sizeByLabel = new Map(tableList.map((table) => [table.label, table.sizeBytes]));
+      outcome.tables.push(...countRows.map(([tableName, rowCount]) => ({ table_name: tableName, row_count: Number(rowCount), size_bytes: sizeByLabel.get(tableName) ?? 0 })));
     }
     outcome.is_reachable = true;
   } catch (error) {

@@ -52,8 +52,8 @@ async function saveDatabaseCounts(conn, serverId, serverRow, countedDatabase) {
   const countedAtSeconds = cleanWholeNumber(countedDatabase.counted_at);
   const maxTablesPerDatabase = 300;
   const tableCounts = cleanList(countedDatabase.tables, maxTablesPerDatabase)
-    .map((table) => [cleanText(table.table_name, 64), cleanWholeNumber(table.row_count)]);
-  const totalRows = tableCounts.reduce((sum, [, rowCount]) => sum + rowCount, 0);
+    .map((table) => [cleanText(table.table_name, 64), cleanWholeNumber(table.row_count), table.size_bytes == null ? null : cleanWholeNumber(table.size_bytes, 1e15)]);
+  const totalRows = tableCounts.reduce((sum, [, rowCount]) => sum + rowCount, 0);   // (size is the third value of each entry)
 
   for (const profile of matchingProfiles) {
     const isPrimaryServer = profile.server_id === serverId;
@@ -85,17 +85,19 @@ async function saveTableCounts(conn, databaseProfileId, countColumn, tableCounts
   // Clear the old counts first, so a table that was dropped does not keep showing its last number.
   await conn.execute(`UPDATE db_table_stats SET ${countColumn} = NULL WHERE db_instance_id = ?`, [databaseProfileId]);
 
-  for (const [tableName, rowCount] of tableCounts) {
+  // The size goes in the matching column: the primary's size or the replica's size (an older agent sends none, so it stays empty).
+  const sizeColumn = countColumn === 'row_count' ? 'size_bytes' : 'replica_size_bytes';
+  for (const [tableName, rowCount, sizeBytes] of tableCounts) {
     const [existingRows] = await conn.execute(
       'SELECT primkey FROM db_table_stats WHERE db_instance_id = ? AND table_name = ? LIMIT 1', [databaseProfileId, tableName]);
     if (existingRows.length) {
-      await conn.execute(`UPDATE db_table_stats SET ${countColumn} = ?, checked_at = FROM_UNIXTIME(?) WHERE primkey = ?`,
-        [rowCount, countedAtSeconds, existingRows[0].primkey]);
+      await conn.execute(`UPDATE db_table_stats SET ${countColumn} = ?, ${sizeColumn} = ?, checked_at = FROM_UNIXTIME(?) WHERE primkey = ?`,
+        [rowCount, sizeBytes, countedAtSeconds, existingRows[0].primkey]);
     } else {
       await conn.execute(
-        `INSERT INTO db_table_stats (record_id, db_instance_id, table_name, ${countColumn}, checked_at, created_at, hive_site_id, hive_site_name)
-         VALUES (?,?,?,?,FROM_UNIXTIME(?),NOW(),?,?)`,
-        [makeRecordId(), databaseProfileId, tableName, rowCount, countedAtSeconds, serverRow.hive_site_id || '', serverRow.hive_site_name || '']);
+        `INSERT INTO db_table_stats (record_id, db_instance_id, table_name, ${countColumn}, ${sizeColumn}, checked_at, created_at, hive_site_id, hive_site_name)
+         VALUES (?,?,?,?,?,FROM_UNIXTIME(?),NOW(),?,?)`,
+        [makeRecordId(), databaseProfileId, tableName, rowCount, sizeBytes, countedAtSeconds, serverRow.hive_site_id || '', serverRow.hive_site_name || '']);
     }
   }
 

@@ -41,7 +41,7 @@ export async function GET(request) {
     let tableRows = [];
     if (recordId) {
       [tableRows] = await conn.execute(
-        'SELECT table_name, row_count, replica_row_count FROM db_table_stats WHERE db_instance_id = ? AND hive_site_id = ? ORDER BY table_name LIMIT 300',
+        'SELECT table_name, row_count, replica_row_count, size_bytes, replica_size_bytes FROM db_table_stats WHERE db_instance_id = ? AND hive_site_id = ? ORDER BY table_name LIMIT 300',
         [recordId, tenant.siteId]);
     }
     return reply('success', 'ok', 200, { data: databaseRows, tables: tableRows });

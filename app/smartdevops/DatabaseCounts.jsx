@@ -4,6 +4,15 @@ import { mosyGetData } from '../MosyUtils/hiveUtils';
 import { databasesEndpoint } from './useDatabases';
 
 const formatCount = (value) => (value === null || value === undefined ? '—' : Number(value).toLocaleString('en-US'));
+// 1536 -> "1.5 KB", 5368709120 -> "5.0 GB".
+function formatSize(sizeBytes) {
+  if (sizeBytes === null || sizeBytes === undefined) return '—';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let amount = Number(sizeBytes);
+  let unitIndex = 0;
+  while (amount >= 1024 && unitIndex < units.length - 1) { amount /= 1024; unitIndex++; }
+  return `${unitIndex === 0 ? amount : amount.toFixed(1)} ${units[unitIndex]}`;
+}
 const isMissing = (value) => value === null || value === undefined;
 
 function getDifference(primaryCount, replicaCount) {
@@ -26,9 +35,12 @@ export default function DatabaseCounts({ databaseRow }) {
     return () => { isActive = false; };
   }, [databaseRow.record_id, databaseRow.checked_at, databaseRow.replica_checked_at]);
 
+  const hasSizes = tableRows.some((tableRow) => tableRow.size_bytes !== null);
+  const totalSizeBytes = tableRows.reduce((sum, tableRow) => sum + Number(tableRow.size_bytes || 0), 0);
   const totalDifference = getDifference(databaseRow.total_rows, databaseRow.replica_total_rows);
   const summaryList = [
     ['Primary rows', formatCount(databaseRow.total_rows), 'white'],
+    ['Size on disk', hasSizes ? formatSize(totalSizeBytes) : '—', 'white'],
     ...(hasReplica ? [['Replica rows', formatCount(databaseRow.replica_total_rows), 'white'], ['Difference', totalDifference.text, totalDifference.tone]] : []),
   ];
 
@@ -46,7 +58,7 @@ export default function DatabaseCounts({ databaseRow }) {
         <h2>Table by table</h2>
         {tableRows.length ? (
           <table className="sd-table">
-            <thead><tr><th>Table</th><th>Rows on primary</th>{hasReplica && <><th>Rows on replica</th><th>Difference</th></>}</tr></thead>
+            <thead><tr><th>Table</th><th>Rows on primary</th><th>Size</th>{hasReplica && <><th>Rows on replica</th><th>Difference</th></>}</tr></thead>
             <tbody>
               {tableRows.map((tableRow) => {
                 const difference = getDifference(tableRow.row_count, tableRow.replica_row_count);
@@ -54,6 +66,7 @@ export default function DatabaseCounts({ databaseRow }) {
                   <tr key={tableRow.table_name}>
                     <td className="is-strong">{tableRow.table_name}</td>
                     <td>{formatCount(tableRow.row_count)}</td>
+                    <td>{formatSize(tableRow.size_bytes)}</td>
                     {hasReplica && <><td>{formatCount(tableRow.replica_row_count)}</td><td className={`is-strong sd-${difference.tone}`}>{difference.text}</td></>}
                   </tr>
                 );
